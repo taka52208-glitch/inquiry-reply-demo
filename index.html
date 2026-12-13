@@ -93,8 +93,12 @@ $('go').onclick = async () => {
       d = {language:'英語',summary_ja:'4人家族（子ども2人）が3月14日の宿泊予定。チェックイン時間と駅からの送迎の有無を知りたい。16時ごろ電車で到着予定。',reply:'Dear Guest,\n\nThank you for your message. Check-in is from 3:00 pm to 8:00 pm, so arriving around 4:00 pm is perfect. We offer a free shuttle from the station between 3:00 pm and 6:00 pm; please let us know by the day before your stay so we can reserve it for you.\n\nWe look forward to welcoming your family.\n\nKomorebi Inn',reply_ja:'お問い合わせありがとうございます。チェックインは15時〜20時ですので、16時ごろのご到着で問題ありません。駅からの送迎は15時〜18時に行っております。前日までにご連絡いただければご予約を承ります。ご家族でのお越しをお待ちしております。',needs_human:false,reason_ja:''};
       await new Promise(r=>setTimeout(r,600));
     } else {
-      const r = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({info:$('info').value,mail:$('mail').value})});
-      d = await r.json();
+      // AIの呼び出しが混み合って一時的に失敗したとき（502・429）は、少し待って最大2回まで送り直す
+      for (let i = 0; ; i++) {
+        const r = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({info:$('info').value,mail:$('mail').value})});
+        if ((r.status === 502 || r.status === 429) && i < 2) { btn.textContent = '混み合っているため送り直しています…'; await new Promise(res=>setTimeout(res, 4000*(i+1))); continue; }
+        d = await r.json(); break;
+      }
     }
     if (d.error) throw new Error(d.error);
     $('result').style.display = 'block';
